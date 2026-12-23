@@ -5,7 +5,6 @@
  * Complete Security Check yourself. The script never clicks Continue with Google.
  */
 (async () => {
-  const STORAGE_KEY = "axiomExportedPrivateKeys";
   const VERIFY_TIMEOUT_MS = 60000;
   const VERIFY_POLL_MS = 1000;
   const STEP_MS = 480;
@@ -439,16 +438,10 @@
     return match ? match[0] : "";
   };
 
-  const loadSaved = () => {
-    try {
-      return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-    } catch (_err) {
-      return [];
-    }
-  };
+  const exportedWallets = [];
 
   const savedMeta = () =>
-    loadSaved().map((item) => ({
+    exportedWallets.map((item) => ({
       name: item.name || "",
       address: item.address || "",
       chain: item.chain || keyKind(item.privateKey),
@@ -456,14 +449,15 @@
     }));
 
   const saveKey = (entry) => {
-    const all = loadSaved().filter((item) => {
+    const next = exportedWallets.filter((item) => {
       if (entry.privateKey && item.privateKey === entry.privateKey) return false;
       if (entry.address && item.address && item.address === entry.address) return false;
       return true;
     });
-    all.push(entry);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
-    return all;
+    next.push(entry);
+    exportedWallets.length = 0;
+    exportedWallets.push(...next);
+    return exportedWallets;
   };
 
   const downloadJson = (wallets) => {
@@ -740,20 +734,23 @@
       await pause(280);
     }
 
-    const saved = loadSaved();
+    const saved = exportedWallets.slice();
     setStatus("Downloading JSON");
     const downloaded = downloadJson(saved);
     log("ok", "Done  ·  saved " + saved.length + "  ·  downloaded " + downloaded, savedMeta());
     return {
       ok: results.every((item) => item.ok),
       results: results.map(({ privateKey, ...rest }) => rest),
-      storageKey: STORAGE_KEY,
       savedCount: saved.length,
       downloaded,
     };
   } catch (err) {
+    if (exportedWallets.length) {
+      downloadJson(exportedWallets.slice());
+      log("wait", "Downloaded partial JSON  ·  " + exportedWallets.length);
+    }
     if (err && err.name === "StoppedError") {
-      return { ok: false, stopped: true };
+      return { ok: false, stopped: true, savedCount: exportedWallets.length };
     }
     log("bad", err && err.message ? err.message : String(err));
     throw err;
